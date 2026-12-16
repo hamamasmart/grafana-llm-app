@@ -1,0 +1,34 @@
+# Release workflow of the hamamasmart fork. Upstream's workflows (publishing to
+# grafana.com and npm, signing) are removed on the hamama/* branches.
+name: Release (hamama)
+
+on:
+  push:
+    tags: ['v*-hamama.*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: packages/grafana-llm-app/go.mod
+          cache-dependency-path: packages/grafana-llm-app/go.sum
+      - name: Test the backend
+        working-directory: packages/grafana-llm-app
+        run: go test ./pkg/... -count=1
+      - name: Build
+        run: hamama/build-release.sh "${GITHUB_REF_NAME}" dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "grafana-llm-app ${version}" \
+            --notes-file hamama/RELEASE_NOTES.md \
+            --verify-tag
